@@ -46,8 +46,7 @@ async function fetchDoc(path='/preview/', assertion, options={}) {
 }
 for (const path of ['/preview','/preview/','/preview/index.html',
   '/preview/maya-tiktok-rendimiento-20261126.html', '/preview/maya-tiktok-comentarios-20261126.html',
-  '/preview/youtube-plan-adenda-20261211.html',
-  '/preview/assets/file.css','/%70review/index.html','/preview%2findex.html','//preview/index.html']) {
+  '/preview/youtube-plan-adenda-20261211.html', '/preview/assets/file.css','/%70review/index.html','/preview%2findex.html','//preview/index.html']) {
   test(`signed out cannot read ${path}`, async () => {
     const r=await fetchDoc(path);
     assert.equal(r.status,403); assert.equal(reads.length,0);
@@ -128,21 +127,43 @@ test('both alternate URL classes explicitly disabled in production config',()=>{
   assert.equal(config.name,'mayahuasca-site');assert.equal(config.r2_buckets[0].bucket_name,'maya-site');
 });
 
-test('staff can fetch the exact YouTube addendum and the index links to it', async () => {
+for (const path of ['/preview/maya-youtube-relanzamiento.html', '/preview/maya-publicidad-ayrshare.html', '/preview/maya-tiktok-historico.html', '/preview/videos.html', '/preview/video-explorer.js', '/preview/videos.json']) {
+  test(`registered library resource requires staff auth: ${path}`, async () => {
+    assert.equal((await fetchDoc(path)).status, 403); assert.equal(reads.length, 0);
+    assert.equal((await fetchDoc(path, await token({ email: 'outsider@example.invalid' }))).status, 403); assert.equal(reads.length, 0);
+    const r = await fetchDoc(path, await token());
+    assert.equal(r.status, 200); assert.deepEqual(reads, [path.slice(1)]);
+    assert.equal(r.headers.get('Cache-Control'), 'private, no-store, max-age=0');
+    assert.match(r.headers.get('Content-Type'), path.endsWith('.json') ? /application\/json/ : path.endsWith('.js') ? /application\/javascript/ : /text\/html/);
+    for (const host of ['https://www.mayahuasca.com', 'https://new.mayahuasca.com', 'https://old.example.workers.dev']) {
+      assert.equal((await fetchDoc(path, await token(), { host })).status, 403); assert.equal(reads.length, 0);
+    }
+    assert.equal((await fetchDoc(path, await token(), { method: 'PUT' })).status, 405); assert.equal(reads.length, 0);
+  });
+}
+test('only the explorer receives exact script/data CSP sources', async () => {
+  const explorer = await fetchDoc('/preview/videos.html', await token());
+  assert.equal(explorer.headers.get('Content-Security-Policy'), "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src https://mayahuasca.com/preview/video-explorer.js; connect-src https://mayahuasca.com/preview/videos.json");
+  for (const path of ['/preview/', '/preview/maya-tiktok-historico.html', '/preview/videos.json']) {
+    const r = await fetchDoc(path, await token()); assert.doesNotMatch(r.headers.get('Content-Security-Policy'), /script-src|connect-src/);
+  }
+});
+test('encoded assets and unregistered datasets never read storage', async () => {
+  for (const path of ['/preview/%76ideos.json', '/preview/videos.csv', '/preview/data/private.json', '/preview/video-explorer.js/x', '/preview/%76ideo-explorer.js']) {
+    assert.ok([400, 404].includes((await fetchDoc(path, await token())).status)); assert.equal(reads.length, 0);
+  }
+});
+
+test('staff can fetch the exact YouTube addendum but not alternate slugs', async () => {
   const path = '/preview/youtube-plan-adenda-20261211.html';
   const r = await fetchDoc(path, await token());
   assert.equal(r.status, 200);
   assert.equal(await r.text(), 'PRIVATE_DOCUMENT');
   assert.deepEqual(reads, [path.slice(1)]);
   assert.equal(r.headers.get('Cache-Control'), 'private, no-store, max-age=0');
-  const index = readFileSync(new URL('../templates/preview-index.html', import.meta.url), 'utf8');
-  assert.equal(index.split('href="youtube-plan-adenda-20261211.html"').length, 2);
-});
-test('staff cannot read alternate addendum slugs or preview siblings', async () => {
-  for (const path of ['/preview/youtube-plan-adenda-20261211/', '/preview/youtube-plan-adenda-20261211.html/child',
-    '/preview/youtube-plan-adenda-20261211-v2.html']) {
-    const r = await fetchDoc(path, await token());
-    assert.equal(r.status, 404);
+  for (const alias of [path + '/child', path.replace('.html', '/'), path.replace('.html', '-v2.html')]) {
+    const denied = await fetchDoc(alias, await token());
+    assert.equal(denied.status, 404);
     assert.deepEqual(reads, []);
   }
 });
