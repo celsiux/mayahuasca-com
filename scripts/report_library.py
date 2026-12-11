@@ -29,6 +29,7 @@ REPORTS = [
     key
     for key in REGISTERED
     if key.startswith("preview/maya-") and key.endswith(".html")
+    or key == "preview/youtube-plan-adenda-20261211.html"
 ]
 MONTHS = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split()
 

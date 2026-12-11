@@ -46,7 +46,7 @@ async function fetchDoc(path='/preview/', assertion, options={}) {
 }
 for (const path of ['/preview','/preview/','/preview/index.html',
   '/preview/maya-tiktok-rendimiento-20261126.html', '/preview/maya-tiktok-comentarios-20261126.html',
-  '/preview/assets/file.css','/%70review/index.html','/preview%2findex.html','//preview/index.html']) {
+  '/preview/youtube-plan-adenda-20261211.html', '/preview/assets/file.css','/%70review/index.html','/preview%2findex.html','//preview/index.html']) {
   test(`signed out cannot read ${path}`, async () => {
     const r=await fetchDoc(path);
     assert.equal(r.status,403); assert.equal(reads.length,0);
@@ -151,5 +151,19 @@ test('only the explorer receives exact script/data CSP sources', async () => {
 test('encoded assets and unregistered datasets never read storage', async () => {
   for (const path of ['/preview/%76ideos.json', '/preview/videos.csv', '/preview/data/private.json', '/preview/video-explorer.js/x', '/preview/%76ideo-explorer.js']) {
     assert.ok([400, 404].includes((await fetchDoc(path, await token())).status)); assert.equal(reads.length, 0);
+  }
+});
+
+test('staff can fetch the exact YouTube addendum but not alternate slugs', async () => {
+  const path = '/preview/youtube-plan-adenda-20261211.html';
+  const r = await fetchDoc(path, await token());
+  assert.equal(r.status, 200);
+  assert.equal(await r.text(), 'PRIVATE_DOCUMENT');
+  assert.deepEqual(reads, [path.slice(1)]);
+  assert.equal(r.headers.get('Cache-Control'), 'private, no-store, max-age=0');
+  for (const alias of [path + '/child', path.replace('.html', '/'), path.replace('.html', '-v2.html')]) {
+    const denied = await fetchDoc(alias, await token());
+    assert.equal(denied.status, 404);
+    assert.deepEqual(reads, []);
   }
 });

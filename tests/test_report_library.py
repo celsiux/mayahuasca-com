@@ -33,6 +33,13 @@ def item(**kwargs):
 
 
 class LibraryTests(unittest.TestCase):
+    def test_addendum_catalogue_card_links_to_registered_report(self):
+        card = Path(__file__).parents[1] / "templates/youtube-plan-adenda-20261211.json"
+        row = json.loads(card.read_text())
+        self.assertIn(row["path"], lib.REPORTS)
+        index = lib.render_library([row])
+        self.assertIn('href="/preview/youtube-plan-adenda-20261211.html"', index)
+
     def test_metadata_separates_publication_date_from_coverage(self):
         rendered = lib.render_library([item()])
         self.assertIn(
