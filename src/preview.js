@@ -4,7 +4,8 @@ const keys = new Map();
 const FILES = new Set([
   'preview/index.html',
   'preview/maya-tiktok-rendimiento-20261126.html',
-  'preview/maya-tiktok-comentarios-20261126.html'
+  'preview/maya-tiktok-comentarios-20261126.html',
+  'preview/youtube-plan-adenda-20261211.html'
 ]);
 const HEADERS = {
   'Cache-Control': 'private, no-store, max-age=0',

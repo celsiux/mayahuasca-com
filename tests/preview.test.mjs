@@ -46,6 +46,7 @@ async function fetchDoc(path='/preview/', assertion, options={}) {
 }
 for (const path of ['/preview','/preview/','/preview/index.html',
   '/preview/maya-tiktok-rendimiento-20261126.html', '/preview/maya-tiktok-comentarios-20261126.html',
+  '/preview/youtube-plan-adenda-20261211.html',
   '/preview/assets/file.css','/%70review/index.html','/preview%2findex.html','//preview/index.html']) {
   test(`signed out cannot read ${path}`, async () => {
     const r=await fetchDoc(path);
@@ -125,4 +126,23 @@ test('both alternate URL classes explicitly disabled in production config',()=>{
   const config=JSON.parse(readFileSync(new URL('../wrangler.jsonc',import.meta.url)));
   assert.equal(config.workers_dev,false);assert.equal(config.preview_urls,false);
   assert.equal(config.name,'mayahuasca-site');assert.equal(config.r2_buckets[0].bucket_name,'maya-site');
+});
+
+test('staff can fetch the exact YouTube addendum and the index links to it', async () => {
+  const path = '/preview/youtube-plan-adenda-20261211.html';
+  const r = await fetchDoc(path, await token());
+  assert.equal(r.status, 200);
+  assert.equal(await r.text(), 'PRIVATE_DOCUMENT');
+  assert.deepEqual(reads, [path.slice(1)]);
+  assert.equal(r.headers.get('Cache-Control'), 'private, no-store, max-age=0');
+  const index = readFileSync(new URL('../templates/preview-index.html', import.meta.url), 'utf8');
+  assert.equal(index.split('href="youtube-plan-adenda-20261211.html"').length, 2);
+});
+test('staff cannot read alternate addendum slugs or preview siblings', async () => {
+  for (const path of ['/preview/youtube-plan-adenda-20261211/', '/preview/youtube-plan-adenda-20261211.html/child',
+    '/preview/youtube-plan-adenda-20261211-v2.html']) {
+    const r = await fetchDoc(path, await token());
+    assert.equal(r.status, 404);
+    assert.deepEqual(reads, []);
+  }
 });
